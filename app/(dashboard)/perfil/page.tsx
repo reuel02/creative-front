@@ -3,6 +3,8 @@
 import { UserCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { usePerfil } from '@/components/perfil-provider';
+import { ROLE_LABEL } from '@/lib/permissoes';
 
 // Meses em português
 const MESES_PT: Record<number, string> = {
@@ -25,12 +27,9 @@ function formatarData(isoDate: string | null): string {
 }
 
 export default function PerfilPage() {
+  const papel = usePerfil().role;
   const [perfil, setPerfil] = useState<LiderProfile | null>(null);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    buscarPerfil();
-  }, []);
 
   async function buscarPerfil() {
     const supabase = createClient();
@@ -48,6 +47,11 @@ export default function PerfilPage() {
     setLoading(false);
   }
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    buscarPerfil();
+  }, []);
+
   return (
     <div className="flex flex-col gap-8 w-full max-w-7xl mx-auto">
       {/* Cabeçalho */}
@@ -55,7 +59,7 @@ export default function PerfilPage() {
         <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
           Meu Perfil
         </h1>
-        <p className="text-gray-500">Informações da sua conta de líder</p>
+        <p className="text-gray-500">Informações da sua conta</p>
       </div>
 
       {loading && (
@@ -75,7 +79,7 @@ export default function PerfilPage() {
           <div className="flex flex-col items-center gap-2 text-center">
             <h2 className="text-2xl font-black text-slate-900 tracking-tight">{perfil.nome}</h2>
             <span className="text-[10px] sm:text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full uppercase tracking-wider">
-              Líder Administrativo
+              {ROLE_LABEL[papel]}
             </span>
           </div>
 

@@ -4,6 +4,8 @@ import { Church, Plus, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Culto } from '@/lib/types/database';
+import { usePerfil } from '@/components/perfil-provider';
+import { isGestor } from '@/lib/permissoes';
 
 /**
  * Formata a string ISO do banco (com ou sem offset) para exibição dd/mm/aaaa às HH:MM.
@@ -37,6 +39,8 @@ function extrairHora(iso: string): string {
 }
 
 export default function CultosPage() {
+  // Somente administrador geral e líder do Creative cadastram/editam cultos
+  const podeEditar = isGestor(usePerfil().role);
   const [cultos, setCultos] = useState<Culto[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -101,10 +105,19 @@ export default function CultosPage() {
           .eq('id', editandoId);
         if (error) throw error;
       } else {
-        const { error } = await supabase
+        const { data: novo, error } = await supabase
           .from('cultos')
-          .insert({ nome: formNome, data: dataISO });
+          .insert({ nome: formNome, data: dataISO })
+          .select('id')
+          .single();
         if (error) throw error;
+
+        // Avisa os líderes por e-mail para criarem a escala (não bloqueia o fluxo)
+        fetch('/api/notificacoes/novo-culto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cultoId: novo?.id }),
+        }).catch((e) => console.error('Falha ao notificar líderes:', e));
       }
 
       setModalAberto(false);
@@ -141,13 +154,15 @@ export default function CultosPage() {
           </h1>
           <p className="text-gray-500">Gerenciar cultos e eventos</p>
         </div>
-        <button
-          onClick={abrirModalCriar}
-          className="flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-gray-800 transition-colors cursor-pointer"
-        >
-          <Plus size={16} />
-          Novo Culto
-        </button>
+        {podeEditar && (
+          <button
+            onClick={abrirModalCriar}
+            className="flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-gray-800 transition-colors cursor-pointer"
+          >
+            <Plus size={16} />
+            Novo Culto
+          </button>
+        )}
       </div>
 
       {loading && <p className="text-sm text-gray-400">Carregando cultos...</p>}
@@ -177,6 +192,7 @@ export default function CultosPage() {
               </div>
             </div>
 
+            {podeEditar && (
             <div className="flex items-center gap-2">
               <button
                 onClick={() => abrirModalEditar(culto)}
@@ -191,6 +207,7 @@ export default function CultosPage() {
                 <Trash2 size={16} />
               </button>
             </div>
+            )}
           </div>
         ))}
       </div>

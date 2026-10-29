@@ -16,28 +16,27 @@ export default function RelatoriosPage() {
   const [totalVoluntarios, setTotalVoluntarios] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    buscarDados();
-  }, []);
-
   async function buscarDados() {
     const supabase = createClient();
 
-    // Conta total de escalas
-    const { count: countEscalas } = await supabase
-      .from('escalas')
-      .select('*', { count: 'exact', head: true });
-
-    // Conta voluntários ativos
-    const { count: countVols } = await supabase
-      .from('voluntarios')
-      .select('*', { count: 'exact', head: true })
-      .eq('ativo', true);
-
-    // Ranking de voluntários por número de escalas
-    const { data: escalaVols } = await supabase
-      .from('escala_voluntarios')
-      .select('voluntario_id, voluntarios(id, nome)');
+    // As 3 consultas são independentes — rodam em paralelo
+    const [
+      { count: countEscalas },
+      { count: countVols },
+      { data: escalaVols },
+    ] = await Promise.all([
+      // Conta total de escalas
+      supabase.from('escalas').select('id', { count: 'exact', head: true }),
+      // Conta voluntários ativos
+      supabase
+        .from('voluntarios')
+        .select('id', { count: 'exact', head: true })
+        .eq('ativo', true),
+      // Ranking de voluntários por número de escalas
+      supabase
+        .from('escala_voluntarios')
+        .select('voluntario_id, voluntarios(id, nome)'),
+    ]);
 
     // Agrupa contagem por voluntário
     const contagem: Record<number, { nome: string; total: number }> = {};
@@ -62,6 +61,11 @@ export default function RelatoriosPage() {
     setRanking(rankingOrdenado);
     setLoading(false);
   }
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    buscarDados();
+  }, []);
 
   // Maior valor do ranking para calcular porcentagem das barras
   const maxEscalas = ranking.length > 0 ? ranking[0].total_escalas : 1;

@@ -102,7 +102,7 @@ export default function Register() {
           <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 px-4 py-2 rounded-full mb-8">
             <ShieldCheck size={16} className="text-blue-400" />
             <span className="text-white/70 text-sm font-medium tracking-wide">
-              Acesso Restrito — Somente Líderes
+              Cadastro de Voluntários
             </span>
           </div>
 
@@ -112,8 +112,8 @@ export default function Register() {
             no sistema.
           </h1>
           <p className="text-creative-text text-lg max-w-sm leading-relaxed opacity-80">
-            Líderes e administradores têm acesso completo para gerenciar
-            voluntários, escalas e departamentos.
+            Cadastre-se, escolha onde quer servir e acompanhe suas escalas
+            e a disponibilidade nos cultos.
           </p>
 
           <div className="flex gap-4 mt-12">
@@ -155,7 +155,7 @@ export default function Register() {
           {/* Cabeçalho */}
           <div className="text-center lg:text-left">
             <h2 className="text-3xl xl:text-4xl font-bold text-slate-900 tracking-tight">
-              Criar conta de líder
+              Criar conta de voluntário
             </h2>
             <p className="text-slate-500 mt-3 text-lg">
               Preencha os dados para sua conta de acesso
@@ -284,7 +284,7 @@ export default function Register() {
                     </>
                   ) : (
                     <>
-                      Criar Conta de Líder
+                      Criar Conta de Voluntário
                       <UserPlus size={20} />
                     </>
                   )}

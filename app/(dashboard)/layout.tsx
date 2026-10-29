@@ -1,48 +1,42 @@
-"use client";
+/**
+ * app/(dashboard)/layout.tsx
+ *
+ * SERVER COMPONENT — carrega o perfil (papel de acesso) do usuário e entrega
+ * ao shell do dashboard. Voluntários sem perfil completo vão para o
+ * primeiro acesso (/onboarding).
+ */
 
-import { useState } from "react";
-import { Menu } from "lucide-react";
-import Sidebar from "@/components/sidebar";
+import { redirect } from "next/navigation";
+import DashboardShell from "@/components/dashboard-shell";
+import { getContexto } from "@/lib/auth/perfil";
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { uid, perfil } = await getContexto();
 
-  return (
-    <div className="flex min-h-screen bg-slate-50 overflow-x-hidden">
-      {/* Sidebar (desktop: sempre visível | mobile: drawer) */}
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
+  // Sem sessão válida: o middleware já cuida do redirecionamento; este é só um reforço
+  if (!uid) redirect("/login");
 
-      {/* Área principal — margem só no desktop para dar espaço ao sidebar fixo */}
-      <div className="flex flex-col flex-1 md:ml-64 min-h-screen">
-        {/* ── Top Bar Mobile (hambúrguer) ── */}
-        <header className="flex md:hidden items-center gap-4 px-4 py-3 bg-creative-dark border-b border-white/10 sticky top-0 z-30">
-          <button
-            id="menu-hamburguer"
-            onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-            aria-label="Abrir menu"
-          >
-            <Menu size={22} />
-          </button>
-          <span className="text-white font-semibold text-sm tracking-wide">
-            Sistema Creative
-          </span>
-        </header>
-
-        {/* ── Conteúdo da Página ── */}
-        <main className="flex-1 p-4 sm:p-6 md:p-10 bg-white">
-          <div className="max-w-7xl mx-auto w-full">
-            {children}
-          </div>
-        </main>
+  if (!perfil) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
+        <div className="max-w-md bg-white border border-amber-200 rounded-2xl p-8 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-gray-900 mb-2">Perfil não encontrado</h1>
+          <p className="text-sm text-gray-600">
+            Não encontramos o seu perfil de acesso. Se você é o desenvolvedor, aplique a
+            migração em <code>supabase/migrations</code>; caso contrário, fale com um líder.
+          </p>
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (perfil.role === "voluntario" && !perfil.perfilCompleto) {
+    redirect("/onboarding");
+  }
+
+  return <DashboardShell perfil={perfil}>{children}</DashboardShell>;
 }

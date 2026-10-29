@@ -46,13 +46,14 @@ const supabase = createServerClient(
     }
   );
 
-  // Obtém sessão atual (renova automaticamente o access_token se necessário)
+  // Valida a sessão via getClaims(): verifica o JWT localmente (sem ida ao
+  // servidor de Auth a cada navegação) e só renova o token quando expira.
   // Usamos try-catch para evitar que erros de rede (proxy/SSL) travem a aplicação
-  let user = null;
+  let user: { sub: string } | null = null;
   try {
-    const { data, error } = await supabase.auth.getUser();
-    if (!error && data) {
-      user = data.user;
+    const { data, error } = await supabase.auth.getClaims();
+    if (!error && data?.claims) {
+      user = { sub: data.claims.sub };
     }
   } catch (error) {
     console.error('Erro de conexão no middleware (Supabase):', error);

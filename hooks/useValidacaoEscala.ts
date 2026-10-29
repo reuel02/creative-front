@@ -1,144 +1,139 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { Culto, Voluntario } from '@/lib/types/database';
+import {
+  LIMITE_EQUIPE_REDUZIDA,
+  chaveDisponibilidade,
+  indexarHistorico,
+  ordenarCultos,
+  type ContextoRegras,
+  type RegistroEscala,
+} from '@/lib/escalas/regras';
 
-export type RegraBloqueio = {
-  regra: 1 | 2;
-  mensagem: string;
+interface DadosDepartamento {
+  voluntarios: Voluntario[];
+  historico: RegistroEscala[];
+  indisponiveis: Set<string>;
+  /** culto_id → escala_id das escalas que o departamento já possui */
+  escalasExistentes: Map<number, number>;
+}
+
+const VAZIO: DadosDepartamento = {
+  voluntarios: [],
+  historico: [],
+  indisponiveis: new Set(),
+  escalasExistentes: new Map(),
 };
 
+/**
+ * Carrega tudo o que a tela de escala precisa para validar as regras de um
+ * departamento: voluntários, escalas já existentes do departamento, histórico
+ * de escalas dos voluntários e indisponibilidades — consultas independentes
+ * rodam em paralelo.
+ *
+ * As regras em si (bloqueios, última escala, escala rápida) estão em
+ * lib/escalas/regras.ts.
+ *
+ * @param departamentoId departamento selecionado ('' = nenhum)
+ * @param cultos todos os cultos cadastrados
+ * @param ignorarEscalaId escala em edição (suas linhas não contam como conflito)
+ */
 export function useValidacaoEscala(
-  cultoId: number | '',
   departamentoId: number | '',
   cultos: Culto[],
-  voluntarios: Voluntario[]
+  ignorarEscalaId: number | null
 ) {
-  const [loadingValidacao, setLoadingValidacao] = useState(false);
-  const [bloqueios, setBloqueios] = useState<Record<number, RegraBloqueio>>({});
-  const [equipeReduzida, setEquipeReduzida] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [dados, setDados] = useState<DadosDepartamento>(VAZIO);
 
   useEffect(() => {
-    async function validar() {
-      // Condição inicial: se não temos os dados necessários, não há o que validar
-      if (cultoId === '' || departamentoId === '' || voluntarios.length === 0) {
-        setBloqueios({});
-        setEquipeReduzida(false);
-        return;
-      }
+    if (departamentoId === '') return;
+    let cancelado = false;
 
-      // Regra 3: Equipes Reduzidas (Exceção de Ouro)
-      // Se há menos de 3 voluntários ativos no departamento selecionado,
-      // as regras 1 e 2 são ignoradas.
-      if (voluntarios.length < 3) {
-        setBloqueios({});
-        setEquipeReduzida(true);
-        return;
-      }
-
-      setEquipeReduzida(false);
-      setLoadingValidacao(true);
-
+    async function carregar(deptId: number) {
+      setLoading(true);
       try {
         const supabase = createClient();
-        const cultoSelecionado = cultos.find(c => c.id === cultoId);
-        
-        if (!cultoSelecionado) {
-          setBloqueios({});
-          return;
+
+        // Etapa 1 (paralela): membros do departamento e escalas já existentes dele
+        const [vincRes, escalasRes] = await Promise.all([
+          supabase
+            .from('voluntario_departamentos')
+            .select('voluntarios!inner(*)')
+            .eq('departamento_id', deptId)
+            .eq('voluntarios.ativo', true),
+          supabase.from('escalas').select('id, culto_id').eq('departamento_id', deptId),
+        ]);
+
+        const vols = ((vincRes.data ?? []) as unknown as { voluntarios: Voluntario }[])
+          .map((r) => r.voluntarios)
+          .sort((a, b) => a.nome.localeCompare(b.nome));
+        const ids = vols.map((v) => v.id);
+
+        // Etapa 2 (paralela): histórico (todos os departamentos) e disponibilidade
+        const [histRes, dispRes] = ids.length
+          ? await Promise.all([
+              supabase.rpc('fn_historico_voluntarios', { p_voluntarios: ids }),
+              supabase
+                .from('disponibilidades')
+                .select('voluntario_id, culto_id')
+                .eq('disponivel', false)
+                .in('voluntario_id', ids),
+            ])
+          : [{ data: [] }, { data: [] }];
+
+        const existentes = new Map<number, number>();
+        for (const e of (escalasRes.data ?? []) as { id: number; culto_id: number | null }[]) {
+          if (e.culto_id != null && e.id !== ignorarEscalaId) existentes.set(e.culto_id, e.id);
         }
 
-        const dataBaseStr = cultoSelecionado.data.includes('T') 
-          ? cultoSelecionado.data.split('T')[0] 
-          : cultoSelecionado.data.split(' ')[0];
-          
-        const dataBase = new Date(dataBaseStr + 'T12:00:00');
-
-        const diaAnterior = new Date(dataBase);
-        diaAnterior.setDate(diaAnterior.getDate() - 1);
-        const diaAnteriorStr = diaAnterior.toISOString().split('T')[0];
-
-        const diaSeguinte = new Date(dataBase);
-        diaSeguinte.setDate(diaSeguinte.getDate() + 1);
-        const diaSeguinteStr = diaSeguinte.toISOString().split('T')[0];
-
-        // Lógica de Ordenação de Cultos para achar o Imediatamente Anterior e Posterior
-        const sortedCultos = [...cultos].sort((a, b) => new Date(a.data).getTime() - new Date(b.data).getTime());
-        const currentIndex = sortedCultos.findIndex(c => c.id === cultoId);
-        
-        const cultoAnterior = currentIndex > 0 ? sortedCultos[currentIndex - 1] : null;
-        const cultoPosterior = currentIndex < sortedCultos.length - 1 ? sortedCultos[currentIndex + 1] : null;
-
-        const idsCultosAdjacentes = [cultoAnterior?.id, cultoPosterior?.id].filter(Boolean) as number[];
-
-        // --- Regra 1: Buscar escalas do dia anterior, mesmo dia e dia seguinte (em QUALQUER departamento)
-        const { data: escalasRegra1 } = await supabase
-          .from('escalas')
-          .select('id, data_hora')
-          .or(`data_hora.ilike.${diaAnteriorStr}%,data_hora.ilike.${dataBaseStr}%,data_hora.ilike.${diaSeguinteStr}%`);
-
-        // --- Regra 2: Buscar escalas nos cultos imediatamente anterior/posterior (MESMO departamento)
-        let escalasRegra2: { id: number }[] = [];
-        if (idsCultosAdjacentes.length > 0) {
-          const { data } = await supabase
-            .from('escalas')
-            .select('id')
-            .in('culto_id', idsCultosAdjacentes)
-            .eq('departamento_id', departamentoId);
-          if (data) {
-            escalasRegra2 = data;
-          }
-        }
-
-        const idsEscalas1 = escalasRegra1?.map(e => e.id) || [];
-        const idsEscalas2 = escalasRegra2.map(e => e.id) || [];
-        const todasEscalasIds = Array.from(new Set([...idsEscalas1, ...idsEscalas2]));
-
-        const novosBloqueios: Record<number, RegraBloqueio> = {};
-
-        if (todasEscalasIds.length > 0) {
-          const { data: vinculos } = await supabase
-            .from('escala_voluntarios')
-            .select('voluntario_id, escala_id')
-            .in('escala_id', todasEscalasIds);
-
-          if (vinculos) {
-            for (const v of vinculos) {
-              // Verifica Regra 2 (Cultos Consecutivos do mesmo departamento)
-              if (idsEscalas2.includes(v.escala_id)) {
-                novosBloqueios[v.voluntario_id] = { regra: 2, mensagem: 'Participou do último culto' };
-                continue; // Dá prioridade para essa mensagem ou vai para o próximo
-              }
-
-              // Verifica Regra 1 (Dias Próximos)
-              if (idsEscalas1.includes(v.escala_id)) {
-                const escalaRef = escalasRegra1?.find(e => e.id === v.escala_id);
-                if (escalaRef) {
-                  const dataConfFull = escalaRef.data_hora.includes('T') 
-                    ? escalaRef.data_hora.split('T')[0] 
-                    : escalaRef.data_hora.split(' ')[0];
-                  const [, mes, dia] = dataConfFull.split('-');
-                  
-                  // Evita sobrescrever bloqueio da regra 2 com regra 1
-                  if (!novosBloqueios[v.voluntario_id]) {
-                    novosBloqueios[v.voluntario_id] = { regra: 1, mensagem: `Descanso obrigatório (${dia}/${mes})` };
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        setBloqueios(novosBloqueios);
-
+        if (cancelado) return;
+        setDados({
+          voluntarios: vols,
+          historico: ((histRes.data ?? []) as RegistroEscala[]).filter(
+            (h) => h.escala_id !== ignorarEscalaId
+          ),
+          indisponiveis: new Set(
+            ((dispRes.data ?? []) as { voluntario_id: number; culto_id: number }[]).map((d) =>
+              chaveDisponibilidade(d.voluntario_id, d.culto_id)
+            )
+          ),
+          escalasExistentes: existentes,
+        });
       } catch (err) {
-        console.error('Erro na validação de escalas:', err);
+        console.error('Erro ao carregar dados de validação da escala:', err);
       } finally {
-        setLoadingValidacao(false);
+        if (!cancelado) setLoading(false);
       }
     }
 
-    validar();
-  }, [cultoId, departamentoId, voluntarios.length, cultos]);
+    carregar(departamentoId);
+    return () => {
+      cancelado = true;
+    };
+  }, [departamentoId, ignorarEscalaId]);
 
-  return { loadingValidacao, bloqueios, equipeReduzida };
+  // Sem departamento selecionado, nada é exibido (mesmo que haja dados antigos em memória)
+  const atual = departamentoId === '' ? VAZIO : dados;
+
+  const cultosOrdenados = useMemo(() => ordenarCultos(cultos), [cultos]);
+  const equipeReduzida = atual.voluntarios.length < LIMITE_EQUIPE_REDUZIDA;
+
+  const ctx: ContextoRegras = useMemo(
+    () => ({
+      cultosOrdenados,
+      porVoluntario: indexarHistorico(atual.historico),
+      indisponiveis: atual.indisponiveis,
+      equipeReduzida,
+    }),
+    [cultosOrdenados, atual.historico, atual.indisponiveis, equipeReduzida]
+  );
+
+  return {
+    loading,
+    voluntarios: atual.voluntarios,
+    escalasExistentes: atual.escalasExistentes,
+    ctx,
+    equipeReduzida,
+  };
 }

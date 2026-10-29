@@ -30,6 +30,8 @@ export interface Voluntario {
   cargo: string;
   departamento_id: number | null;
   ativo: boolean;
+  /** Usuário (auth) dono do cadastro — null para voluntários cadastrados manualmente */
+  user_id?: string | null;
   criado_em: string;
   updated_at: string;
 }
@@ -50,6 +52,33 @@ export interface EscalaVoluntario {
   escala_id: number;
   voluntario_id: number;
   confirmado: boolean;
+  lembrete_enviado?: boolean;
+}
+
+/** Linha da RPC fn_minhas_escalas (escalas do voluntário logado) */
+export interface MinhaEscala {
+  escala_id: number;
+  culto_id: number | null;
+  culto_nome: string;
+  data_hora: string; // 'YYYY-MM-DDTHH:MM:SS' (hora literal)
+  departamento_id: number;
+  departamento_nome: string;
+  pode_cancelar: boolean;
+  motivo_bloqueio: string | null;
+}
+
+/** Linha da RPC fn_minha_equipe */
+export interface MinhaEquipe {
+  departamento_id: number;
+  departamento_nome: string;
+  lideres: Array<{ nome: string; email: string | null }>;
+  membros: Array<{ id: number; nome: string }>;
+}
+
+export interface Disponibilidade {
+  voluntario_id: number;
+  culto_id: number;
+  disponivel: boolean;
 }
 
 // ─── Joins e Views ────────────────────────────────────────────────────────────

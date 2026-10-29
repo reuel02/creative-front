@@ -9,7 +9,22 @@ import Statcard from '@/components/dashboard/status-card';
 import EscalasSection from '@/components/dashboard/EscalasSection';
 import { Calendar, Briefcase, Church, Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import type { DashboardMetricas } from '@/lib/types/database';
+import type { DashboardMetricas, MinhaEscala } from '@/lib/types/database';
+import MinhasEscalas from '@/components/voluntario/minhas-escalas';
+import { getContexto } from '@/lib/auth/perfil';
+import { agoraBrasilia } from '@/lib/datas';
+
+async function buscarMinhasEscalas(): Promise<MinhaEscala[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc('fn_minhas_escalas');
+    if (error) throw error;
+    return (data ?? []) as MinhaEscala[];
+  } catch (error) {
+    console.error('Erro ao buscar minhas escalas:', error);
+    return [];
+  }
+}
 
 async function buscarMetricas(): Promise<DashboardMetricas> {
   try {
@@ -31,6 +46,14 @@ async function buscarMetricas(): Promise<DashboardMetricas> {
 }
 
 export default async function Home() {
+  const { perfil } = await getContexto();
+
+  // Voluntário: a página inicial mostra apenas as próprias escalas
+  if (perfil?.role === 'voluntario') {
+    const escalas = await buscarMinhasEscalas();
+    return <MinhasEscalas escalas={escalas} agora={agoraBrasilia()} nome={perfil.nome} />;
+  }
+
   const metricas = await buscarMetricas();
 
   return (

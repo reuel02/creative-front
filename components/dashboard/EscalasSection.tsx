@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import EscalaCard, { EscalaCardProps } from '@/components/dashboard/escala-card';
 import { EscalasGridSkeleton } from '@/components/dashboard/skeletons';
 import { createClient } from '@/lib/supabase/client';
 import type { EscalaMensal, Culto } from '@/lib/types/database';
+import { usePerfil } from '@/components/perfil-provider';
+import { isGestor } from '@/lib/permissoes';
 
 const MESES_PT: Record<number, string> = {
   1: 'Janeiro',  2: 'Fevereiro', 3: 'Março',    4: 'Abril',
@@ -76,12 +78,14 @@ function transformarParaCards(dados: EscalaMensal[], cultos: Culto[]): EscalaCar
 }
 
 export default function EscalasSection() {
+  const perfil = usePerfil();
   const agora = new Date();
   const [mes, setMes] = useState(agora.getMonth() + 1);
   const [ano, setAno] = useState(agora.getFullYear());
   const [escalas, setEscalas] = useState<EscalaCardProps[]>([]);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const cultosCache = useRef<Promise<Culto[]> | null>(null);
 
   useEffect(() => {
     buscarEscalas();
@@ -95,23 +99,38 @@ export default function EscalasSection() {
     try {
       const supabase = createClient();
 
-      const { data, error } = await supabase
-        .from('vw_escalas_mensais')
-        .select('*')
-        .eq('mes', mes)
-        .eq('ano', ano)
-        .order('data_hora', { ascending: true });
+      // Escalas e cultos em paralelo; cultos é buscado só uma vez (cache em memória)
+      if (!cultosCache.current) {
+        cultosCache.current = Promise.resolve(
+          supabase.from('cultos').select('*')
+        ).then(({ data }) => (data as Culto[]) ?? []);
+      }
+
+      const [{ data, error }, cultosData] = await Promise.all([
+        supabase
+          .from('vw_escalas_mensais')
+          .select('*')
+          .eq('mes', mes)
+          .eq('ano', ano)
+          .order('data_hora', { ascending: true }),
+        cultosCache.current,
+      ]);
 
       if (error) throw error;
 
-      // Busca os cultos para bater o nome
-      const { data: cultosData } = await supabase
-        .from('cultos')
-        .select('*');
+      // Líder de departamento enxerga apenas as escalas do(s) seu(s) departamento(s)
+      const linhas = ((data as EscalaMensal[]) ?? []).filter(
+        (l) => isGestor(perfil.role) || perfil.departamentosLiderados.includes(l.departamento_id)
+      );
 
-      setEscalas(transformarParaCards((data as EscalaMensal[]) ?? [], (cultosData as Culto[]) ?? []));
+      setEscalas(transformarParaCards(linhas, cultosData));
     } catch (error) {
-      setErro(error instanceof Error ? error.message : 'Erro ao carregar escalas');
+      console.error('Erro ao carregar escalas:', error);
+      const msg =
+        typeof error === 'object' && error !== null && 'message' in error
+          ? String((error as { message: unknown }).message)
+          : 'Erro ao carregar escalas';
+      setErro(msg);
     } finally {
       setLoading(false);
     }

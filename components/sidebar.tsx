@@ -9,28 +9,43 @@ import {
   UserCircle,
   X,
   LogOut,
+  CalendarCheck,
+  CalendarDays,
+  UsersRound,
+  ShieldCheck,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ROLE_LABEL, itensDeMenu, type Role } from "@/lib/permissoes";
 
-const menuItems = [
-  { name: "Visão Geral", icon: LayoutDashboard, href: "/" },
-  { name: "Equipe", icon: Users, href: "/equipe" },
-  { name: "Relatórios", icon: ClipboardList, href: "/relatorios" },
-  { name: "Nova Escala", icon: PlusCircle, href: "/escala" },
-  { name: "Cultos", icon: Church, href: "/cultos" },
-];
-
+/** Catálogo de itens; cada papel só vê as rotas que lhe são permitidas */
+const CATALOGO: Record<string, { icon: typeof LayoutDashboard; nome: (role: Role) => string }> = {
+  "/": { icon: LayoutDashboard, nome: (r) => (r === "voluntario" ? "Minhas Escalas" : "Visão Geral") },
+  "/escala": { icon: PlusCircle, nome: () => "Nova Escala" },
+  "/equipe": { icon: Users, nome: (r) => (r === "lider_departamento" ? "Minha Equipe" : "Equipe") },
+  "/cultos": { icon: Church, nome: () => "Cultos" },
+  "/relatorios": { icon: ClipboardList, nome: () => "Relatórios" },
+  "/usuarios": { icon: ShieldCheck, nome: () => "Usuários" },
+  "/disponibilidade": { icon: CalendarCheck, nome: () => "Disponibilidade" },
+  "/minha-equipe": { icon: UsersRound, nome: () => "Minha Equipe" },
+  "/cronograma": { icon: CalendarDays, nome: () => "Cronograma de Cultos" },
+};
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  role: Role;
+  nome: string;
 }
 
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+export default function Sidebar({ isOpen, onClose, role, nome }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+
+  const menuItems = itensDeMenu(role)
+    .filter((href) => CATALOGO[href])
+    .map((href) => ({ href, icon: CATALOGO[href].icon, name: CATALOGO[href].nome(role) }));
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -82,6 +97,12 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           >
             <X size={20} />
           </button>
+        </div>
+
+                  {/* Usuário logado e papel */}
+        <div className="px-6 -mt-2">
+          <p className="text-sm font-semibold text-white truncate">{nome || "Usuário"}</p>
+          <p className="text-[11px] text-creative-sidebar-text">{ROLE_LABEL[role]}</p>
         </div>
 
         {/* Linha separadora */}

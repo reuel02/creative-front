@@ -7,16 +7,17 @@ import {
   UserPlus,
   Loader2,
   Users,
-  Phone,
   Smartphone,
   Camera,
-  Projector,
   Monitor,
   Settings,
   Clapperboard,
-  Lightbulb
+  Lightbulb,
+  Trash2,
 } from 'lucide-react';
 import type { Departamento, VoluntarioComDepartamento } from '@/lib/types/database';
+import { usePerfil } from '@/components/perfil-provider';
+import { isGestor } from '@/lib/permissoes';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -68,7 +69,6 @@ interface NovoVoluntarioModalProps {
 
 function NovoVoluntarioModal({ departamentos, onClose, onSuccess }: NovoVoluntarioModalProps) {
   const [nome, setNome] = useState('');
-  const [telefone, setTelefone] = useState('');
   const [cargo, setCargo] = useState('Voluntário');
   const [departamentoId, setDepartamentoId] = useState<number | ''>('');
   const [loading, setLoading] = useState(false);
@@ -96,16 +96,27 @@ function NovoVoluntarioModal({ departamentos, onClose, onSuccess }: NovoVoluntar
 
     const supabase = createClient();
 
-    const { error } = await supabase.from('voluntarios').insert({
-      nome: nome.trim(),
-      telefone: telefone.trim() || null,
-      cargo: cargo.trim() || 'Voluntário',
-      departamento_id: departamentoId as number,
-      ativo: true,
-    });
+    const { data: novo, error } = await supabase
+      .from('voluntarios')
+      .insert({
+        nome: nome.trim(),
+        telefone: null,
+        cargo: cargo.trim() || 'Voluntário',
+        departamento_id: departamentoId as number,
+        ativo: true,
+      })
+      .select('id')
+      .single();
 
-    if (error) {
-      setErro(error.message);
+    // Vincula ao departamento (relação N:N usada nas escalas)
+    const { error: errVinculo } = novo
+      ? await supabase
+          .from('voluntario_departamentos')
+          .insert({ voluntario_id: novo.id, departamento_id: departamentoId as number })
+      : { error: null };
+
+    if (error || errVinculo) {
+      setErro((error ?? errVinculo)!.message);
       setLoading(false);
       return;
     }
@@ -161,24 +172,6 @@ function NovoVoluntarioModal({ departamentos, onClose, onSuccess }: NovoVoluntar
               className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-gray-900/10 focus:border-gray-900 outline-none transition-all text-sm"
               required
             />
-          </div>
-
-          {/* Telefone */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-semibold text-gray-700">
-              Telefone / WhatsApp
-            </label>
-            <div className="relative">
-              <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                id="vol-telefone"
-                type="tel"
-                placeholder="(11) 99999-9999"
-                value={telefone}
-                onChange={(e) => setTelefone(e.target.value)}
-                className="w-full pl-9 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-gray-900/10 focus:border-gray-900 outline-none transition-all text-sm"
-              />
-            </div>
           </div>
 
           {/* Cargo */}
@@ -260,6 +253,9 @@ function NovoVoluntarioModal({ departamentos, onClose, onSuccess }: NovoVoluntar
 // ─── Página Principal ─────────────────────────────────────────────────────────
 
 export default function EquipePage() {
+  const { role } = usePerfil();
+  const podeCadastrar = isGestor(role);
+  const podeExcluir = role === 'admin'; // exclusão de voluntários: só o administrador geral
   const [grupos, setGrupos] = useState<DepartamentoGrupo[]>([]);
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
   const [loading, setLoading] = useState(true);
@@ -268,17 +264,39 @@ export default function EquipePage() {
   const buscarEquipes = useCallback(async () => {
     const supabase = createClient();
 
+    // Um voluntário pode estar em até 2 departamentos; o RLS limita cada líder
+    // de departamento aos membros do(s) seu(s) departamento(s).
     const { data, error } = await supabase
-      .from('voluntarios')
-      .select('*, departamentos(id, nome)')
-      .eq('ativo', true)
-      .order('nome', { ascending: true });
+      .from('voluntario_departamentos')
+      .select('departamentos(id, nome), voluntarios!inner(*)')
+      .eq('voluntarios.ativo', true);
 
     if (!error) {
-      setGrupos(agruparPorDepartamento((data as VoluntarioComDepartamento[]) ?? []));
+      const linhas = ((data ?? []) as unknown as {
+        departamentos: { id: number; nome: string } | null;
+        voluntarios: VoluntarioComDepartamento;
+      }[])
+        .map((r) => ({ ...r.voluntarios, departamentos: r.departamentos }))
+        .sort((a, b) => a.nome.localeCompare(b.nome));
+      setGrupos(
+        agruparPorDepartamento(linhas).sort((a, b) => a.nome.localeCompare(b.nome))
+      );
     }
     setLoading(false);
   }, []);
+
+  async function excluirVoluntario(id: number, nome: string) {
+    if (!confirm(`Excluir "${nome}" do sistema? Esta ação remove também o login e o histórico de escalas dele.`)) {
+      return;
+    }
+    const resposta = await fetch(`/api/voluntarios/${id}`, { method: 'DELETE' });
+    if (!resposta.ok) {
+      const { error } = await resposta.json().catch(() => ({ error: 'Erro ao excluir' }));
+      alert(error);
+      return;
+    }
+    buscarEquipes();
+  }
 
   async function buscarDepartamentos() {
     const supabase = createClient();
@@ -290,6 +308,7 @@ export default function EquipePage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     buscarEquipes();
     buscarDepartamentos();
   }, [buscarEquipes]);
@@ -321,14 +340,16 @@ export default function EquipePage() {
             <p className="text-gray-500">Gerenciar equipes e voluntários</p>
           </div>
 
-          <button
-            id="btn-novo-voluntario"
-            onClick={() => setModalAberto(true)}
-            className="flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-md shadow-gray-900/20 self-start sm:self-auto"
-          >
-            <UserPlus size={18} />
-            Novo Voluntário
-          </button>
+          {podeCadastrar && (
+            <button
+              id="btn-novo-voluntario"
+              onClick={() => setModalAberto(true)}
+              className="flex items-center gap-2 bg-gray-900 text-white text-sm font-semibold px-5 py-3 rounded-xl hover:bg-gray-800 transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-md shadow-gray-900/20 self-start sm:self-auto"
+            >
+              <UserPlus size={18} />
+              Novo Voluntário
+            </button>
+          )}
         </div>
 
         {/* Loading */}
@@ -364,7 +385,7 @@ export default function EquipePage() {
             </div>
             <p className="text-gray-500 font-medium">Nenhum voluntário cadastrado</p>
             <p className="text-gray-400 text-sm">
-              Clique em &quot;Novo Voluntário&quot; para adicionar o primeiro.
+              Os voluntários se cadastram sozinhos no sistema e escolhem o departamento no primeiro acesso.
             </p>
           </div>
         )}
@@ -405,18 +426,19 @@ export default function EquipePage() {
                       <div className="flex flex-col flex-1 min-w-0">
                         <p className="text-sm font-semibold text-gray-900 truncate">{vol.nome}</p>
                         <p className="text-xs text-gray-500 truncate">{vol.cargo}</p>
-                        {vol.telefone && (
-                          <a
-                            href={`https://wa.me/55${vol.telefone.replace(/\D/g, '')}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-green-600 hover:text-green-700 flex items-center gap-1 mt-0.5 truncate"
-                          >
-                            <Phone size={10} />
-                            {vol.telefone}
-                          </a>
-                        )}
+
                       </div>
+
+                      {podeExcluir && (
+                        <button
+                          onClick={() => excluirVoluntario(vol.id, vol.nome)}
+                          className="p-1.5 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                          aria-label={`Excluir ${vol.nome}`}
+                          title="Excluir do sistema (somente administrador geral)"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
 
                       {/* Bolinha de status */}
                       <div
