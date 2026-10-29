@@ -8,6 +8,7 @@ import type { Culto, Departamento } from '@/lib/types/database';
 import { useValidacaoEscala } from '@/hooks/useValidacaoEscala';
 import { usePerfil } from '@/components/perfil-provider';
 import { isGestor } from '@/lib/permissoes';
+import VoluntarioAvatar from '@/components/voluntario-avatar';
 import {
   agoraBrasilia,
   chaveOrdenavel,
@@ -527,7 +528,13 @@ function EscalaForm() {
                               checked={marcado}
                               onChange={() => !desabilitado && toggleVoluntario(culto.id, vol.id)}
                               disabled={desabilitado}
-                              className="w-4 h-4 rounded border-gray-300 accent-gray-900"
+                              className="w-4 h-4 rounded border-gray-300 accent-gray-900 shrink-0"
+                            />
+                            <VoluntarioAvatar
+                              nome={vol.nome}
+                              fotoUrl={vol.foto_url}
+                              telefone={vol.telefone}
+                              size="sm"
                             />
                             <div className="flex flex-col flex-1 min-w-0">
                               <span className="text-sm text-gray-900 font-semibold truncate">{vol.nome}</span>

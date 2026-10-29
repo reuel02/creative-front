@@ -9,8 +9,8 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Creative - Sistema de Escalas",
-  description: "Gerenciamento inteligente de equipes e voluntários",
+  title: "Creative Hub",
+  description: "Creative Hub - Gerenciamento inteligente de equipes, escalas e voluntários",
 };
 
 export default function RootLayout({
@@ -19,8 +19,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-br" className={`${poppins.variable} antialiased`}>
-      <body className="min-h-screen bg-slate-50">
+    <html lang="pt-br" className={`${poppins.variable} antialiased`} suppressHydrationWarning>
+      <body className="min-h-screen bg-slate-50" suppressHydrationWarning>
         {children}
       </body>
     </html>

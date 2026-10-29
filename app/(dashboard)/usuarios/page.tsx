@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { usePerfil } from '@/components/perfil-provider';
 import { ROLE_LABEL, type Role } from '@/lib/permissoes';
 import type { Departamento } from '@/lib/types/database';
+import VoluntarioAvatar from '@/components/voluntario-avatar';
 
 interface UsuarioLinha {
   user_id: string;
@@ -21,6 +22,7 @@ export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioLinha[]>([]);
   const [departamentos, setDepartamentos] = useState<Pick<Departamento, 'id' | 'nome'>[]>([]);
   const [lideres, setLideres] = useState<Map<string, Set<number>>>(new Map());
+  const [fotosPorUser, setFotosPorUser] = useState<Map<string, string | null>>(new Map());
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState('');
   const [salvando, setSalvando] = useState<string | null>(null);
@@ -28,10 +30,11 @@ export default function UsuariosPage() {
   useEffect(() => {
     async function carregar() {
       const supabase = createClient();
-      const [usuariosRes, deptRes, lideresRes] = await Promise.all([
+      const [usuariosRes, deptRes, lideresRes, volsRes] = await Promise.all([
         supabase.from('perfis').select('user_id, nome, email, role').order('nome'),
         supabase.from('departamentos').select('id, nome').order('nome'),
         supabase.from('lider_departamentos').select('user_id, departamento_id'),
+        supabase.from('voluntarios').select('user_id, telefone'),
       ]);
 
       setUsuarios((usuariosRes.data ?? []) as UsuarioLinha[]);
@@ -43,6 +46,14 @@ export default function UsuariosPage() {
         mapa.get(l.user_id)!.add(l.departamento_id);
       }
       setLideres(mapa);
+
+      const mapaFotos = new Map<string, string | null>();
+      for (const v of (volsRes.data ?? []) as { user_id: string | null; telefone: string | null }[]) {
+        if (v.user_id && v.telefone?.startsWith('http')) {
+          mapaFotos.set(v.user_id, v.telefone);
+        }
+      }
+      setFotosPorUser(mapaFotos);
       setLoading(false);
     }
     carregar();
@@ -127,9 +138,11 @@ export default function UsuariosPage() {
             <div key={u.user_id} className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm flex flex-col gap-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                    <ShieldCheck size={18} className="text-gray-500" />
-                  </div>
+                  <VoluntarioAvatar
+                    nome={u.nome || u.email || 'U'}
+                    fotoUrl={fotosPorUser.get(u.user_id) ?? null}
+                    size="md"
+                  />
                   <div className="flex flex-col min-w-0">
                     <p className="text-sm font-bold text-gray-900 truncate">{u.nome || '(sem nome)'}</p>
                     <p className="text-xs text-gray-500 truncate">{u.email}</p>
@@ -183,4 +196,3 @@ export default function UsuariosPage() {
     </div>
   );
 }
-

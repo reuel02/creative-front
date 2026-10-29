@@ -1,5 +1,5 @@
 /**
- * middleware.ts
+ * proxy.ts
  *
  * Protege rotas privadas verificando a sessão do Supabase Auth.
  * Usa createServerClient do @supabase/ssr para ler/renovar tokens via cookies.
@@ -11,7 +11,7 @@ import { createServerClient } from '@supabase/ssr';
 /** Rotas que não exigem autenticação */
 const PUBLIC_ROUTES = ['/login', '/register'];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isPublicRoute = PUBLIC_ROUTES.some((route) =>
@@ -23,7 +23,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // Cria cliente Supabase com acesso aos cookies da requisição
-const supabase = createServerClient(
+  const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
@@ -56,7 +56,7 @@ const supabase = createServerClient(
       user = { sub: data.claims.sub };
     }
   } catch (error) {
-    console.error('Erro de conexão no middleware (Supabase):', error);
+    console.error('Erro de conexão no proxy (Supabase):', error);
   }
 
   // Sem sessão em rota privada → redireciona para login
@@ -76,7 +76,7 @@ const supabase = createServerClient(
 
 export const config = {
   /*
-   * Aplica o middleware em todas as rotas exceto:
+   * Aplica o proxy em todas as rotas exceto:
    * - /api/* (Route Handlers internos)
    * - /_next/* (assets estáticos do Next.js)
    * - /favicon.ico, imagens SVG e demais arquivos públicos

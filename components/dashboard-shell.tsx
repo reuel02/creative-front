@@ -33,7 +33,6 @@ export default function DashboardShell({
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           role={perfil.role}
-          nome={perfil.nome}
         />
 
         {/* Área principal — margem só no desktop para dar espaço ao sidebar fixo */}
@@ -49,7 +48,7 @@ export default function DashboardShell({
               <Menu size={22} />
             </button>
             <span className="text-white font-semibold text-sm tracking-wide">
-              Sistema Creative
+              Creative Hub
             </span>
           </header>
 
@@ -62,4 +61,3 @@ export default function DashboardShell({
     </PerfilProvider>
   );
 }
-

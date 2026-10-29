@@ -27,6 +27,7 @@ export interface Voluntario {
   id: number;
   nome: string;
   telefone: string | null;
+  foto_url?: string | null;
   cargo: string;
   departamento_id: number | null;
   ativo: boolean;
@@ -67,12 +68,12 @@ export interface MinhaEscala {
   motivo_bloqueio: string | null;
 }
 
-/** Linha da RPC fn_minha_equipe */
+/** Linha da RPC fn_minha_equipe / endpoint /api/minha-equipe */
 export interface MinhaEquipe {
   departamento_id: number;
   departamento_nome: string;
-  lideres: Array<{ nome: string; email: string | null }>;
-  membros: Array<{ id: number; nome: string }>;
+  lideres: Array<{ nome: string; email: string | null; foto_url?: string | null }>;
+  membros: Array<{ id: number; nome: string; cargo?: string; foto_url?: string | null; telefone?: string | null }>;
 }
 
 export interface Disponibilidade {

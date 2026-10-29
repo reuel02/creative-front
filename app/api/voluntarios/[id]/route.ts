@@ -39,12 +39,16 @@ export async function DELETE(_request: NextRequest, ctx: RouteContext<'/api/volu
       return NextResponse.json({ error: 'Voluntário não encontrado' }, { status: 404 });
     }
 
-    // Remove vínculos antes (FKs); disponibilidades e departamentos caem em cascata
-    const { error: errVinc } = await admin
-      .from('escala_voluntarios')
-      .delete()
-      .eq('voluntario_id', voluntarioId);
-    if (errVinc) throw errVinc;
+    // Remove vínculos antes (FKs) para garantir que não haja erro de restrição
+    const [resEscala, resDisp, resDept] = await Promise.all([
+      admin.from('escala_voluntarios').delete().eq('voluntario_id', voluntarioId),
+      admin.from('disponibilidades').delete().eq('voluntario_id', voluntarioId),
+      admin.from('voluntario_departamentos').delete().eq('voluntario_id', voluntarioId),
+    ]);
+
+    if (resEscala.error) throw resEscala.error;
+    if (resDisp.error) throw resDisp.error;
+    if (resDept.error) throw resDept.error;
 
     const { error: errDel } = await admin.from('voluntarios').delete().eq('id', voluntarioId);
     if (errDel) throw errDel;
@@ -58,7 +62,11 @@ export async function DELETE(_request: NextRequest, ctx: RouteContext<'/api/volu
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Erro ao excluir voluntário:', error);
-    return NextResponse.json({ error: 'Erro ao excluir voluntário' }, { status: 500 });
+    const message =
+      error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : 'Erro ao excluir voluntário';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

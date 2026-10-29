@@ -18,16 +18,9 @@ import {
 import type { Departamento, VoluntarioComDepartamento } from '@/lib/types/database';
 import { usePerfil } from '@/components/perfil-provider';
 import { isGestor } from '@/lib/permissoes';
+import VoluntarioAvatar from '@/components/voluntario-avatar';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function getIniciais(nome: string): string {
-  const partes = nome.trim().split(' ');
-  if (partes.length >= 2) {
-    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
-  }
-  return nome.substring(0, 2).toUpperCase();
-}
 
 function getDeptIcon(nome: string) {
   const lower = nome.toLowerCase();
@@ -36,7 +29,7 @@ function getDeptIcon(nome: string) {
   if (lower.includes('datashow') || lower.includes('projeção') || lower.includes('data show')) return <Monitor size={20} className="text-emerald-500" />;
   if (lower.includes('corte') || lower.includes('câmera') || lower.includes('camera')) return <Clapperboard size={20} className="text-red-500" />;
   if (lower.includes('iluminação') || lower.includes('luz')) return <Lightbulb size={20} className="text-amber-500" />;
-  
+
   return <Settings size={20} className="text-gray-500" />;
 }
 
@@ -385,7 +378,7 @@ export default function EquipePage() {
             </div>
             <p className="text-gray-500 font-medium">Nenhum voluntário cadastrado</p>
             <p className="text-gray-400 text-sm">
-              Os voluntários se cadastram sozinhos no sistema e escolhem o departamento no primeiro acesso.
+              Os voluntários se cadastram ou fazem login no sistema e escolhem o departamento no primeiro acesso.
             </p>
           </div>
         )}
@@ -417,16 +410,18 @@ export default function EquipePage() {
                       key={vol.id}
                       className="flex items-center gap-3 bg-gray-50 rounded-xl px-4 py-3 border border-gray-100 hover:border-gray-200 hover:bg-gray-100/50 transition-colors"
                     >
-                      {/* Avatar com iniciais */}
-                      <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600 shrink-0">
-                        {getIniciais(vol.nome)}
-                      </div>
+                      {/* Avatar com foto de perfil ou iniciais */}
+                      <VoluntarioAvatar
+                        nome={vol.nome}
+                        fotoUrl={vol.foto_url}
+                        telefone={vol.telefone}
+                        size="md"
+                      />
 
-                      {/* Nome, cargo e telefone */}
+                      {/* Nome e cargo */}
                       <div className="flex flex-col flex-1 min-w-0">
                         <p className="text-sm font-semibold text-gray-900 truncate">{vol.nome}</p>
                         <p className="text-xs text-gray-500 truncate">{vol.cargo}</p>
-
                       </div>
 
                       {podeExcluir && (

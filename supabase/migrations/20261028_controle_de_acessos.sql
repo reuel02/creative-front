@@ -156,7 +156,16 @@ create or replace function creative.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   insert into creative.perfis (user_id, nome, email)
-  values (new.id, coalesce(new.raw_user_meta_data->>'nome', ''), new.email)
+  values (
+    new.id,
+    coalesce(
+      new.raw_user_meta_data->>'nome',
+      new.raw_user_meta_data->>'full_name',
+      new.raw_user_meta_data->>'name',
+      ''
+    ),
+    new.email
+  )
   on conflict (user_id) do nothing;
   return new;
 end $$;
@@ -166,9 +175,19 @@ create trigger on_auth_user_created_creative
   after insert on auth.users
   for each row execute function creative.handle_new_user();
 
--- Usuários que já existiam eram líderes → viram "líder do Creative" (ajuste depois)
+-- Usuários que já existiam no Supabase Auth entram com perfil_completo = false
+-- para passarem pelo fluxo de primeiro acesso (/onboarding) ao logarem
 insert into creative.perfis (user_id, nome, email, role, perfil_completo)
-select u.id, coalesce(u.raw_user_meta_data->>'nome', ''), u.email, 'lider_creative', true
+select u.id,
+       coalesce(
+         u.raw_user_meta_data->>'nome',
+         u.raw_user_meta_data->>'full_name',
+         u.raw_user_meta_data->>'name',
+         ''
+       ),
+       u.email,
+       'voluntario',
+       false
   from auth.users u
 on conflict (user_id) do nothing;
 

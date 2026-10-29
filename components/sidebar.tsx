@@ -17,7 +17,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ROLE_LABEL, itensDeMenu, type Role } from "@/lib/permissoes";
+import { itensDeMenu, type Role } from "@/lib/permissoes";
 
 /** Catálogo de itens; cada papel só vê as rotas que lhe são permitidas */
 const CATALOGO: Record<string, { icon: typeof LayoutDashboard; nome: (role: Role) => string }> = {
@@ -36,10 +36,9 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   role: Role;
-  nome: string;
 }
 
-export default function Sidebar({ isOpen, onClose, role, nome }: SidebarProps) {
+export default function Sidebar({ isOpen, onClose, role }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -83,7 +82,7 @@ export default function Sidebar({ isOpen, onClose, role, nome }: SidebarProps) {
           <div className="relative w-full h-12">
             <Image
               src="/logo.svg"
-              alt="Logo do Creative"
+              alt="Logo do Creative Hub"
               fill
               className="object-contain object-left scale-[4] origin-left drop-shadow-lg brightness-110"
               priority
@@ -99,14 +98,8 @@ export default function Sidebar({ isOpen, onClose, role, nome }: SidebarProps) {
           </button>
         </div>
 
-                  {/* Usuário logado e papel */}
-        <div className="px-6 -mt-2">
-          <p className="text-sm font-semibold text-white truncate">{nome || "Usuário"}</p>
-          <p className="text-[11px] text-creative-sidebar-text">{ROLE_LABEL[role]}</p>
-        </div>
-
         {/* Linha separadora */}
-        <div className="w-full h-px bg-creative-border/10 mt-4 mb-8" />
+        <div className="w-full h-px bg-creative-border/10 mt-2 mb-8" />
 
         {/* ── Menu de Links ── */}
         <nav className="flex flex-col gap-1 px-4 flex-1">
@@ -178,14 +171,14 @@ export default function Sidebar({ isOpen, onClose, role, nome }: SidebarProps) {
 
           {/* ── Developer Credits ── */}
           <div className="mt-8 mb-2 flex flex-col items-center gap-1 opacity-40 hover:opacity-100 transition-opacity duration-500">
-             <div className="flex items-center gap-1.5">
-               <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse" />
-               <span className="text-[10px] font-bold text-white tracking-widest uppercase">Creative v1.0</span>
-             </div>
-             <p className="text-[10px] text-creative-sidebar-text font-medium">
-               Desenvolvido com <span className="text-red-500">❤️</span> por 
-               <span className="text-white ml-1">Reuel Ferreira</span>
-             </p>
+            <div className="flex items-center gap-1.5">
+              <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-[10px] font-bold text-white tracking-widest uppercase">Creative Hub v1.0</span>
+            </div>
+            <p className="text-[10px] text-creative-sidebar-text font-medium">
+              Desenvolvido com <span className="text-red-500">❤️</span> por
+              <span className="text-white ml-1">Reuel Ferreira</span>
+            </p>
           </div>
         </div>
       </aside>

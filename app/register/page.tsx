@@ -2,16 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Camera,
   Monitor,
-  Power,
-  Video,
+  Clapperboard,
+  Lightbulb,
   Eye,
   EyeOff,
   UserPlus,
   Loader2,
   ShieldCheck,
+  CheckCircle2,
 } from 'lucide-react';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
@@ -47,174 +49,222 @@ export default function Register() {
 
     const supabase = createClient();
 
-    const { error } = await supabase.auth.signUp({
-      email,
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
       password,
       options: {
-        data: { nome },
+        data: { nome: nome.trim() },
       },
     });
 
     if (error) {
       const mensagens: Record<string, string> = {
-        'User already registered': 'Este e-mail já está cadastrado.',
-        'already been registered': 'Este e-mail já está cadastrado.',
+        'User already registered': 'Este e-mail já possui conta cadastrada. Faça login diretamente!',
+        'already been registered': 'Este e-mail já possui conta cadastrada. Faça login diretamente!',
         'Password should be at least': 'A senha deve ter ao menos 6 caracteres.',
         'Unable to validate email': 'E-mail inválido.',
       };
 
       const mensagem =
-        Object.entries(mensagens).find(([key]) => error.message.includes(key))?.[1]
-        ?? error.message;
+        Object.entries(mensagens).find(([key]) => error.message.includes(key))?.[1] ??
+        error.message;
 
       setErro(mensagem);
       setLoading(false);
       return;
     }
 
+    // Se o Supabase já iniciou sessão imediata, leva direto para o primeiro acesso (/onboarding)
+    if (data.session) {
+      router.push('/onboarding');
+      router.refresh();
+      return;
+    }
+
     setSucesso(true);
-    setTimeout(() => router.push('/login'), 2000);
+    setTimeout(() => router.push('/login'), 2500);
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50 font-sans">
-      {/* ── PAINEL ESQUERDO: Branding ── */}
-      <div className="hidden lg:flex lg:w-[40%] xl:w-[35%] bg-creative-dark relative overflow-hidden flex-col justify-between p-16">
-        {/* Efeitos de luz */}
+    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 font-sans">
+      {/* ── CABEÇALHO MOBILE: Identidade Visual Compacta ── */}
+      <div className="flex lg:hidden flex-col bg-creative-dark text-white px-6 pt-8 pb-7 relative overflow-hidden">
+        <div className="absolute -top-16 -right-16 w-48 h-48 bg-blue-500/20 blur-3xl rounded-full pointer-events-none" />
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="relative w-36 h-10 overflow-hidden">
+            <Image
+              src="/logo.svg"
+              alt="Creative Hub"
+              fill
+              className="object-contain object-left scale-[3.4] origin-left brightness-125"
+              priority
+            />
+          </div>
+          <span className="text-[11px] font-bold uppercase tracking-widest bg-white/10 border border-white/15 px-3 py-1 rounded-full text-blue-300">
+            Creative Hub
+          </span>
+        </div>
+        <p className="relative z-10 text-xs text-white/70 mt-3 leading-relaxed">
+          Crie sua conta de voluntário para escolher seus departamentos e acompanhar suas escalas.
+        </p>
+      </div>
+
+      {/* ── PAINEL ESQUERDO (DESKTOP): Branding & Como Funciona ── */}
+      <div className="hidden lg:flex lg:w-[46%] xl:w-[44%] bg-creative-dark relative overflow-hidden flex-col justify-between p-12 xl:p-16 text-white">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-[-10%] right-[-10%] w-[70%] h-[70%] bg-blue-500/20 blur-[120px] rounded-full" />
           <div className="absolute bottom-[-10%] left-[-10%] w-[70%] h-[70%] bg-indigo-500/10 blur-[120px] rounded-full" />
         </div>
 
         <div className="relative z-10">
-          {/* Logo Branding */}
-          <div className="mb-12">
-            <Image
-              src="/logo.svg"
-              alt="Creative"
-              width={180}
-              height={48}
-              className="brightness-200"
-              priority
-            />
-          </div>
-
-          <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 px-4 py-2 rounded-full mb-8">
-            <ShieldCheck size={16} className="text-blue-400" />
-            <span className="text-white/70 text-sm font-medium tracking-wide">
-              Cadastro de Voluntários
+          <div className="flex items-center justify-between mb-12">
+            <div className="relative w-44 h-12 overflow-hidden">
+              <Image
+                src="/logo.svg"
+                alt="Creative Hub"
+                fill
+                className="object-contain object-left scale-[3.6] origin-left brightness-125"
+                priority
+              />
+            </div>
+            <span className="text-xs font-bold uppercase tracking-widest bg-white/10 border border-white/15 px-3.5 py-1.5 rounded-full text-blue-300">
+              Creative Hub
             </span>
           </div>
 
-          <h1 className="text-white text-5xl xl:text-6xl font-black leading-tight tracking-tighter mb-6">
-            Crie sua conta <br />
-            <span className="text-blue-400">de Liderança</span> <br />
-            no sistema.
+          <h1 className="text-4xl xl:text-5xl font-black leading-tight tracking-tight mb-5">
+            Faça parte da <br />
+            <span className="text-blue-400">Equipe Creative.</span>
           </h1>
-          <p className="text-creative-text text-lg max-w-sm leading-relaxed opacity-80">
-            Cadastre-se, escolha onde quer servir e acompanhe suas escalas
-            e a disponibilidade nos cultos.
+          <p className="text-white/70 text-base leading-relaxed max-w-md">
+            Cadastre-se gratuitamente para escolher os departamentos em que deseja servir e acompanhar todas as escalas do mês.
           </p>
 
-          <div className="flex gap-4 mt-12">
-            {[Camera, Monitor, Power, Video].map((Icon, i) => (
+          {/* Passo a passo claro */}
+          <div className="mt-10 space-y-3.5 max-w-md">
+            {[
+              {
+                titulo: '1. Crie seu acesso',
+                desc: 'Informe seu nome, e-mail e defina uma senha segura.',
+              },
+              {
+                titulo: '2. Configure seu perfil e departamentos',
+                desc: 'No primeiro acesso, adicione sua foto e escolha até 2 departamentos para servir.',
+              },
+              {
+                titulo: '3. Informe sua disponibilidade',
+                desc: 'Marque os cultos em que está disponível e receba lembretes por e-mail antes da sua escala.',
+              },
+            ].map((etapa, idx) => (
+              <div
+                key={idx}
+                className="flex items-start gap-3.5 bg-white/5 border border-white/10 rounded-2xl p-4"
+              >
+                <CheckCircle2 size={18} className="text-blue-400 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-sm font-bold text-white">{etapa.titulo}</h3>
+                  <p className="text-xs text-white/65 mt-0.5 leading-relaxed">{etapa.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-3 mt-8">
+            {[Camera, Monitor, Clapperboard, Lightbulb].map((Icon, i) => (
               <div
                 key={i}
-                className="p-3.5 bg-white/5 border border-white/10 rounded-2xl text-white/40 backdrop-blur-sm"
+                className="p-3 bg-white/5 border border-white/10 rounded-xl text-white/50"
               >
-                <Icon size={22} />
+                <Icon size={18} />
               </div>
             ))}
           </div>
         </div>
 
-        <div className="relative z-10">
-          <p className="text-white/30 text-xs tracking-widest uppercase font-medium">
-            © 2026 Creative System · Gestão de Voluntários
+        <div className="relative z-10 pt-8">
+          <p className="text-white/35 text-xs tracking-widest uppercase font-medium">
+            © 2026 Creative Hub · Gestão de Equipes e Escalas
           </p>
         </div>
       </div>
 
-      {/* ── PAINEL DIREITO: Formulário ── */}
-      <div className="flex-1 flex items-center justify-center p-8 sm:p-12 xl:p-16">
-        <div className="w-full max-w-md space-y-8">
-          {/* Logo mobile (Visible on white background, so we invert it) */}
-          <div className="flex lg:hidden justify-center mb-6">
-            <div className="bg-slate-900 px-6 py-4 rounded-2xl shadow-xl">
-               <Image
-                 src="/logo.svg"
-                 alt="Creative"
-                 width={140}
-                 height={36}
-                 className="brightness-200"
-                 priority
-               />
-            </div>
-          </div>
-
-          {/* Cabeçalho */}
-          <div className="text-center lg:text-left">
-            <h2 className="text-3xl xl:text-4xl font-bold text-slate-900 tracking-tight">
-              Criar conta de voluntário
+      {/* ── PAINEL DIREITO: Formulário de Cadastro ── */}
+      <div className="flex-1 flex items-center justify-center p-5 sm:p-10 xl:p-16">
+        <div className="w-full max-w-md space-y-6">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              Cadastro de Voluntário
             </h2>
-            <p className="text-slate-500 mt-3 text-lg">
-              Preencha os dados para sua conta de acesso
+            <p className="text-slate-500 mt-1.5 text-sm sm:text-base">
+              Crie sua conta no Creative Hub. Se você já tem login criado, basta{' '}
+              <Link href="/login" className="text-blue-600 font-semibold hover:underline">
+                entrar aqui
+              </Link>
+              .
             </p>
           </div>
 
-          {/* Card do Formulário */}
-          <div className="bg-white p-8 xl:p-10 rounded-[2.5rem] border border-slate-200 shadow-2xl shadow-slate-200/60">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/50">
             {sucesso ? (
-              <div className="flex flex-col items-center gap-4 py-8 text-center">
-                <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-2">
-                  <ShieldCheck size={40} className="text-green-600" />
+              <div className="flex flex-col items-center gap-4 py-6 text-center">
+                <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
+                  <ShieldCheck size={34} className="text-emerald-600" />
                 </div>
-                <h3 className="text-2xl font-bold text-slate-900">
+                <h3 className="text-xl font-bold text-slate-900">
                   Conta criada com sucesso!
                 </h3>
-                <p className="text-slate-500">
-                  Verifique seu e-mail para confirmar a conta, depois faça login.
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Redirecionando para o login para você concluir a configuração do seu perfil...
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {/* Nome */}
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-700 ml-1 uppercase tracking-wider">
-                    Nome completo
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reg-nome"
+                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                  >
+                    Nome de exibição
                   </label>
                   <input
                     id="reg-nome"
                     type="text"
-                    placeholder="João da Silva"
+                    placeholder="Como você quer ser chamado"
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
-                    className="w-full px-6 py-4 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 outline-none transition-all"
                     required
                     autoComplete="name"
                   />
                 </div>
 
                 {/* E-mail */}
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-700 ml-1 uppercase tracking-wider">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reg-email"
+                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                  >
                     E-mail
                   </label>
                   <input
                     id="reg-email"
                     type="email"
-                    placeholder="exemplo@igreja.com"
+                    placeholder="seuemail@exemplo.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-6 py-4 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+                    className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 outline-none transition-all"
                     required
                     autoComplete="email"
                   />
                 </div>
 
                 {/* Senha */}
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-700 ml-1 uppercase tracking-wider">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reg-password"
+                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                  >
                     Senha
                   </label>
                   <div className="relative">
@@ -224,23 +274,27 @@ export default function Register() {
                       placeholder="Mínimo 6 caracteres"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full px-6 py-4 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+                      className="w-full px-4 py-3.5 pr-12 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 outline-none transition-all"
                       required
                       autoComplete="new-password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                      aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                     >
-                      {showPassword ? <EyeOff size={22} /> : <Eye size={22} />}
+                      {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                     </button>
                   </div>
                 </div>
 
                 {/* Confirmar Senha */}
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-slate-700 ml-1 uppercase tracking-wider">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="reg-confirm"
+                    className="block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                  >
                     Confirmar senha
                   </label>
                   <div className="relative">
@@ -250,16 +304,17 @@ export default function Register() {
                       placeholder="Repita a senha"
                       value={confirm}
                       onChange={(e) => setConfirm(e.target.value)}
-                      className="w-full px-6 py-4 rounded-2xl border border-slate-200 bg-slate-50 text-slate-900 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all"
+                      className="w-full px-4 py-3.5 pr-12 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 text-sm focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-600 outline-none transition-all"
                       required
                       autoComplete="new-password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirm(!showConfirm)}
-                      className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                      aria-label={showConfirm ? 'Ocultar senha' : 'Mostrar senha'}
                     >
-                      {showConfirm ? <EyeOff size={22} /> : <Eye size={22} />}
+                      {showConfirm ? <EyeOff size={19} /> : <Eye size={19} />}
                     </button>
                   </div>
                 </div>
@@ -275,17 +330,17 @@ export default function Register() {
                   id="register-submit"
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-slate-900 text-white font-bold py-5 rounded-2xl shadow-xl shadow-blue-900/10 hover:bg-black hover:-translate-y-1 active:translate-y-0 transition-all flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed disabled:translate-y-0 mt-4"
+                  className="w-full bg-slate-900 text-white text-sm font-bold py-4 rounded-xl shadow-lg shadow-slate-900/15 hover:bg-slate-800 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-2"
                 >
                   {loading ? (
                     <>
-                      <Loader2 size={20} className="animate-spin" />
+                      <Loader2 size={18} className="animate-spin" />
                       Criando conta...
                     </>
                   ) : (
                     <>
                       Criar Conta de Voluntário
-                      <UserPlus size={20} />
+                      <UserPlus size={18} />
                     </>
                   )}
                 </button>
@@ -293,14 +348,14 @@ export default function Register() {
             )}
           </div>
 
-          <p className="text-center text-slate-500 font-medium">
-            Já tem conta?{' '}
-            <a
+          <p className="text-center text-sm text-slate-500 font-medium">
+            Já possui uma conta?{' '}
+            <Link
               href="/login"
-              className="text-slate-900 hover:underline font-black"
+              className="text-slate-900 hover:underline font-bold"
             >
               Fazer login
-            </a>
+            </Link>
           </p>
         </div>
       </div>
